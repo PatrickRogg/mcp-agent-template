@@ -1,0 +1,30 @@
+{
+  "name": "@repo/common",
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint \"**/*.ts*\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ai-sdk/google-vertex": "^3.0.15",
+    "@ai-sdk/openai": "^2.0.22",
+    "@ai-sdk/provider": "^2.0.0",
+    "@ai-sdk/provider-utils": "^3.0.7",
+    "ai": "^5.0.26",
+    "typescript": "^5.9.2",
+    "uuid": "^11.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*",
+    "@types/uuid": "^10.0.0"
+  },
+  "exports": {
+    "./types/*": "./src/types/*.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./logger": "./src/logger.ts",
+    "./ai/*": "./src/ai/*.ts"
+  }
+}

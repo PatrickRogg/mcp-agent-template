@@ -1,0 +1,15 @@
+{
+  "extends": "@repo/typescript-config/base.json",
+  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "exclude": ["node_modules"],
+  "compilerOptions": {
+    "paths": {
+      "@repo/common/types/*": ["./src/types/*"],
+      "@repo/common/lib/*": ["./src/lib/*"],
+      "@repo/common/logger/*": ["./src/logger/*"],
+      "@repo/common/neverthrow/*": ["./src/neverthrow/*"],
+      "@repo/common/ai/*": ["./src/ai/*"]
+    },
+    "typeRoots": ["node_modules/@types"]
+  }
+}
