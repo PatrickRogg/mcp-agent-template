@@ -1,0 +1,777 @@
+# TypeScript Development Rules
+
+## Core Principles
+
+1. **Strict Type Safety**: Always use strict TypeScript configuration
+2. **Null Safety**: Check for `null` and `undefined` values before usage
+3. **Type Guards**: Use proper type guards and validation
+4. **Explicit Types**: Prefer explicit types over `any`
+5. **Functional Error Handling**: Use neverthrow Result types instead of throwing errors
+6. **Always Return Objects**: SDK functions should always return structured objects
+7. **No Throwing in SDK**: SDK code should never throw errors, always return Results
+
+## Type Safety Rules
+
+### 1. Null and Undefined Checks
+
+Always check for `null` and `undefined` before accessing properties or array elements:
+
+```typescript
+// ❌ Bad - No safety checks
+function checkWinner(gameState: string): string | null {
+  const board = gameState.split('');
+  const winPatterns = [
+    [0, 1, 2],
+    [3, 4, 5]
+  ];
+
+  for (const pattern of winPatterns) {
+    const [a, b, c] = pattern;
+    if (board[a] === board[b] && board[b] === board[c]) {
+      return board[a];
+    }
+  }
+  return null;
+}
+
+// ✅ Good - Proper safety checks
+function checkWinner(gameState: string): string | null {
+  const board = gameState.split('');
+  const winPatterns = [
+    [0, 1, 2],
+    [3, 4, 5]
+  ];
+
+  for (const pattern of winPatterns) {
+    const [a, b, c] = pattern;
+
+    // Check indices are valid and values exist
+    if (
+      a !== undefined &&
+      b !== undefined &&
+      c !== undefined &&
+      board[a] &&
+      board[b] &&
+      board[c] &&
+      board[a] !== ' ' &&
+      board[a] === board[b] &&
+      board[b] === board[c]
+    ) {
+      return board[a];
+    }
+  }
+  return null;
+}
+```
+
+### 2. Array Access Safety
+
+Always validate array indices and check bounds:
+
+```typescript
+// ❌ Bad
+const item = array[index];
+
+// ✅ Good
+const item = array[index];
+if (item === undefined) {
+  throw new Error(`Invalid index: ${index}`);
+}
+
+// ✅ Better with optional chaining
+const item = array.at(index);
+if (!item) {
+  return null;
+}
+```
+
+### 3. Object Property Access
+
+Use optional chaining and nullish coalescing:
+
+```typescript
+// ❌ Bad
+const name = user.profile.name;
+
+// ✅ Good
+const name = user?.profile?.name ?? 'Unknown';
+
+// ✅ With type guard
+if (user?.profile?.name) {
+  const name: string = user.profile.name;
+}
+```
+
+## Function Declaration Rules
+
+### 1. Always Use Arrow Functions with const
+
+Always declare functions using `const` with arrow function syntax instead of function declarations:
+
+```typescript
+// ❌ Bad - Function declaration
+function processData(data: string): ProcessedData {
+  // implementation
+}
+
+async function fetchUser(userId: string): Promise<User> {
+  // implementation
+}
+
+// ✅ Good - Arrow function with const
+const processData = (data: string): ProcessedData => {
+  // implementation
+};
+
+const fetchUser = async (userId: string): Promise<User> => {
+  // implementation
+};
+```
+
+## Method Parameter Patterns
+
+### 1. Use Object Parameters for Methods
+
+Always use objects for method parameters to improve readability, maintainability, and extensibility. Group related parameters into an object as the first parameter, with context (like `ctx`) as a separate second parameter:
+
+```typescript
+// ❌ Bad - Multiple primitive parameters
+async function analyzeEmailsForPersona(
+  ctx: AgentContext,
+  emailAddress: string,
+  emails: EmailMessageFromDB[]
+): Promise<PersonaAnalysis> {
+  // implementation
+}
+
+function replaceInMemoryBlock(
+  blockId: string,
+  oldContent: string,
+  newContent: string
+): Promise<void> {
+  // implementation
+}
+
+// ✅ Good - Object parameters with context as separate parameter
+const analyzeEmailsForPersona = async (
+  { emailAddress, emails }: { emailAddress: string; emails: EmailMessageFromDB[] },
+  ctx: AgentContext
+): Promise<PersonaAnalysis> => {
+  // implementation
+};
+
+interface ReplaceMemoryBlockParams {
+  blockId: string;
+  oldContent: string;
+  newContent: string;
+}
+
+interface ReplaceMemoryBlockOptions {
+  validateContent?: boolean;
+  timeout?: number;
+}
+
+const replaceInMemoryBlock = async (
+  params: ReplaceMemoryBlockParams,
+  options?: ReplaceMemoryBlockOptions
+): Promise<void> => {
+  // implementation
+};
+
+interface UpdateUserParams {
+  userId: string;
+  name: string;
+  email: string;
+  age: number;
+  isActive: boolean;
+}
+
+interface UpdateUserOptions {
+  validateEmail?: boolean;
+  sendNotification?: boolean;
+  timeout?: number;
+}
+
+const updateUser = async (params: UpdateUserParams, options?: UpdateUserOptions): Promise<User> => {
+  // implementation
+};
+```
+
+### 2. Benefits of Object Parameters
+
+- **Self-documenting**: Parameter names are clear at call site
+- **Order independent**: No need to remember parameter order
+- **Extensible**: Easy to add new parameters without breaking existing calls
+- **Optional parameters**: Clear distinction between required params and options
+- **Context separation**: Clear separation between business logic parameters and context
+
+```typescript
+// ✅ Clear and readable function calls
+await replaceInMemoryBlock({
+  blockId: 'mem_123',
+  oldContent: 'old text',
+  newContent: 'new text'
+});
+
+await updateUser(
+  {
+    userId: 'user_456',
+    name: 'John Doe',
+    email: 'john@example.com',
+    age: 30,
+    isActive: true
+  },
+  {
+    validateEmail: true,
+    sendNotification: false
+  }
+);
+
+// Context as separate parameter
+await analyzeEmailsForPersona(
+  {
+    emailAddress: 'user@example.com',
+    emails: recentEmails
+  },
+  ctx
+);
+```
+
+## Error Handling with neverthrow
+
+### 1. Use Result Types Instead of Throwing
+
+Always use neverthrow's `Result<T, E>` type for operations that can fail. Never throw errors in SDK code:
+
+```typescript
+import { Result, ok, err } from '@company/common/neverthrow';
+
+// ❌ Bad - Throwing errors
+const parseUser = (data: unknown): User => {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid user data');
+  }
+  // more validation...
+  return data as User;
+};
+
+// ✅ Good - Using Result types
+interface ParseUserError {
+  type: 'INVALID_DATA' | 'MISSING_FIELD' | 'VALIDATION_ERROR';
+  message: string;
+  field?: string;
+}
+
+const parseUser = (data: unknown): Result<User, ParseUserError> => {
+  if (!data || typeof data !== 'object') {
+    return err({
+      type: 'INVALID_DATA',
+      message: 'Data must be an object'
+    });
+  }
+
+  const userData = data as Record<string, unknown>;
+
+  if (!userData.id || typeof userData.id !== 'string') {
+    return err({
+      type: 'MISSING_FIELD',
+      message: 'User ID is required',
+      field: 'id'
+    });
+  }
+
+  return ok({
+    id: userData.id,
+    name: userData.name as string,
+    email: userData.email as string
+  });
+};
+```
+
+### 2. Chain Results with map and andThen
+
+Use Result methods for composing operations:
+
+```typescript
+import { Result, ok, err } from '@company/common/neverthrow';
+
+// ✅ Good - Chaining Results
+const processUserData = (rawData: unknown): Result<ProcessedUser, AppError> => {
+  return parseUser(rawData)
+    .andThen(user => validateUser(user))
+    .map(user => transformUser(user))
+    .mapErr(error => ({
+      ...error,
+      context: 'processUserData'
+    }));
+};
+
+// Usage
+const result = processUserData(inputData);
+if (result.isOk()) {
+  const user = result.value;
+  // handle success
+} else {
+  const error = result.error;
+  logger.error('Failed to process user data', { error });
+}
+```
+
+### 3. SDK Function Return Pattern
+
+All SDK functions should return structured objects with consistent patterns:
+
+```typescript
+// ❌ Bad - Throwing or returning primitive values
+const getUser = (id: string): User => {
+  // throws on error
+};
+
+const getUserCount = (): number => {
+  // returns primitive
+};
+
+// ✅ Good - Always return structured objects
+interface GetUserSuccess {
+  user: User;
+}
+
+interface GetUserError {
+  type: 'USER_NOT_FOUND' | 'DATABASE_ERROR' | 'INVALID_ID';
+  message: string;
+  userId?: string;
+}
+
+const getUser = (params: { userId: string }): Result<GetUserSuccess, GetUserError> => {
+  // implementation
+};
+
+interface GetUserCountSuccess {
+  count: number;
+  timestamp: string;
+}
+
+interface GetUserCountError {
+  type: 'DATABASE_ERROR' | 'PERMISSION_DENIED';
+  message: string;
+}
+
+const getUserCount = (): Result<GetUserCountSuccess, GetUserCountError> => {
+  // implementation
+};
+```
+
+### 4. Error Type Definitions
+
+Define clear, structured error types for different failure scenarios:
+
+```typescript
+// ✅ Good - Structured error types
+interface ValidationError {
+  type: 'VALIDATION_ERROR';
+  message: string;
+  field: string;
+  value?: unknown;
+}
+
+interface NetworkError {
+  type: 'NETWORK_ERROR';
+  message: string;
+  statusCode?: number;
+  endpoint?: string;
+}
+
+interface DatabaseError {
+  type: 'DATABASE_ERROR';
+  message: string;
+  query?: string;
+  constraint?: string;
+}
+
+type AppError = ValidationError | NetworkError | DatabaseError;
+
+// Usage in functions
+function createUser(params: CreateUserParams): Result<CreateUserSuccess, AppError> {
+  // implementation
+}
+```
+
+### 5. When to Use neverthrow
+
+Use neverthrow Result types in these scenarios:
+
+```typescript
+// ✅ Always use Results for:
+
+// 1. API calls and network operations
+const fetchUser = async (params: {
+  userId: string;
+}): Promise<Result<GetUserSuccess, NetworkError>> => {
+  // implementation
+};
+
+// 2. Database operations
+const saveUser = async (
+  params: SaveUserParams
+): Promise<Result<SaveUserSuccess, DatabaseError>> => {
+  // implementation
+};
+
+// 3. Validation and parsing
+const validateEmail = (params: { email: string }): Result<ValidEmailSuccess, ValidationError> => {
+  // implementation
+};
+
+// 4. File operations
+const readConfigFile = async (params: { path: string }): Promise<Result<ConfigData, FileError>> => {
+  // implementation
+};
+
+// 5. Any operation that can fail in the SDK
+const calculatePrice = (
+  params: CalculatePriceParams
+): Result<PriceCalculation, CalculationError> => {
+  // implementation
+};
+```
+
+### 6. Result Utilities and Helpers
+
+Create utility functions for common Result patterns:
+
+```typescript
+import { Result, ok, err, combine } from '@company/common/neverthrow';
+
+// ✅ Good - Utility for combining multiple Results
+const validateUserInput = (
+  params: CreateUserParams
+): Result<ValidatedUserInput, ValidationError[]> => {
+  const results = [
+    validateEmail({ email: params.email }),
+    validateAge({ age: params.age }),
+    validateName({ name: params.name })
+  ];
+
+  return combine(results).map(([email, age, name]) => ({
+    email: email.value,
+    age: age.value,
+    name: name.value
+  }));
+};
+
+// ✅ Good - Async Result helper
+const resultify = async <T, E>(
+  asyncFn: () => Promise<T>,
+  errorMapper: (error: unknown) => E
+): Promise<Result<T, E>> => {
+  try {
+    const value = await asyncFn();
+    return ok(value);
+  } catch (error) {
+    return err(errorMapper(error));
+  }
+};
+```
+
+## Code Organization
+
+### 1. Helper Functions Placement
+
+Helper functions should always be placed below the exported function they support. This improves code readability by presenting the public API first:
+
+```typescript
+// ✅ Good - Exported function first, helpers below
+export const processUserData = (params: ProcessUserParams): Result<ProcessedUser, AppError> => {
+  return validateUserInput(params)
+    .andThen(user => enrichUserData(user))
+    .map(user => formatUserOutput(user));
+};
+
+// Helper functions below the exported function
+const validateUserInput = (params: ProcessUserParams): Result<ValidatedUser, ValidationError> => {
+  // validation logic
+};
+
+const enrichUserData = (user: ValidatedUser): Result<EnrichedUser, EnrichmentError> => {
+  // enrichment logic
+};
+
+const formatUserOutput = (user: EnrichedUser): ProcessedUser => {
+  // formatting logic
+};
+
+// ❌ Bad - Helpers scattered above the main function
+const validateUserInput = (params: ProcessUserParams): Result<ValidatedUser, ValidationError> => {
+  // validation logic
+};
+
+export const processUserData = (params: ProcessUserParams): Result<ProcessedUser, AppError> => {
+  return validateUserInput(params)
+    .andThen(user => enrichUserData(user))
+    .map(user => formatUserOutput(user));
+};
+
+const enrichUserData = (user: ValidatedUser): Result<EnrichedUser, EnrichmentError> => {
+  // enrichment logic
+};
+
+const formatUserOutput = (user: EnrichedUser): ProcessedUser => {
+  // formatting logic
+};
+```
+
+### 2. File Organization Pattern
+
+Within each file, organize code in this order:
+
+1. Imports
+2. Type definitions and interfaces
+3. Constants and configuration
+4. Exported functions (public API)
+5. Helper functions (private implementation)
+
+```typescript
+// ✅ Good file organization
+import { Result, ok, err } from '@company/common/neverthrow';
+import { logger } from '@company/common/logger';
+
+// Type definitions
+interface ProcessUserParams {
+  userId: string;
+  email: string;
+}
+
+interface ProcessedUser {
+  id: string;
+  normalizedEmail: string;
+  isValid: boolean;
+}
+
+// Constants
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_RETRY_ATTEMPTS = 3;
+
+// Exported functions (public API)
+export const processUser = (params: ProcessUserParams): Result<ProcessedUser, AppError> => {
+  return validateEmail(params.email)
+    .andThen(email => normalizeUserData({ ...params, email }))
+    .map(user => addValidationFlags(user));
+};
+
+export const batchProcessUsers = (params: {
+  users: ProcessUserParams[];
+}): Result<ProcessedUser[], AppError> => {
+  // implementation using processUser helper
+};
+
+// Helper functions (private implementation)
+const validateEmail = (email: string): Result<string, ValidationError> => {
+  // validation logic
+};
+
+const normalizeUserData = (
+  params: ProcessUserParams
+): Result<NormalizedUser, NormalizationError> => {
+  // normalization logic
+};
+
+const addValidationFlags = (user: NormalizedUser): ProcessedUser => {
+  // add validation flags
+};
+```
+
+## Type Definitions
+
+### 1. Prefer Union Types Over Any
+
+```typescript
+// ❌ Bad
+const processValue = (value: any): any => {
+  return value;
+};
+
+// ✅ Good
+type ProcessableValue = string | number | boolean;
+const processValue = (value: ProcessableValue): ProcessableValue => {
+  return value;
+};
+```
+
+## Logging Rules
+
+### 1. Use Structured Logging
+
+Always use the company logger instead of `console.log` for proper log management and structured logging:
+
+```typescript
+// ❌ Bad - Using console.log
+const processOrder = (orderId: string) => {
+  console.log('Processing order:', orderId);
+  console.log('Order processed successfully');
+};
+
+// ✅ Good - Using structured logger
+import { logger } from '@company/common/logger';
+
+const processOrder = (orderId: string) => {
+  logger.info('Processing order', { orderId });
+  logger.info('Order processed successfully', { orderId });
+};
+```
+
+### 2. Appropriate Log Levels
+
+Use the correct log level based on the severity and purpose:
+
+```typescript
+import { logger } from '@company/common/logger';
+
+// ✅ Info - General information
+logger.info('User logged in', { userId, timestamp });
+
+// ✅ Warning - Potential issues
+logger.warn('API rate limit approaching', { currentRate, limit });
+
+// ✅ Error - Actual errors
+logger.error('Database connection failed', { error: error.message, stack: error.stack });
+
+// ✅ Debug - Development information (filtered in production)
+logger.debug('Cache hit', { key, value });
+```
+
+## Code Review Checklist
+
+Use this checklist when reviewing TypeScript code to ensure adherence to our development standards:
+
+### ✅ Type Safety
+
+- [ ] **Null/Undefined Checks**: All property and array access is protected with null/undefined checks
+- [ ] **Array Bounds**: Array access uses safe methods (`array.at()` or bounds checking)
+- [ ] **Optional Chaining**: Object property access uses optional chaining (`?.`) where appropriate
+- [ ] **Type Guards**: Proper type guards are used before accessing properties
+- [ ] **No `any` Types**: All `any` types are replaced with specific union types or proper interfaces
+
+### ✅ Error Handling
+
+- [ ] **Result Types**: Uses neverthrow `Result<T, E>` instead of throwing errors
+- [ ] **No Throwing in SDK**: SDK functions never throw, always return Results
+- [ ] **Structured Returns**: All functions return structured objects, never primitives
+- [ ] **Error Type Definitions**: Clear, discriminated union error types are defined
+- [ ] **Result Chaining**: Uses `.map()`, `.andThen()`, and `.mapErr()` for composing operations
+- [ ] **Edge Cases**: Code handles edge cases and potential runtime errors
+- [ ] **Validation**: Input validation returns Result types with descriptive errors
+- [ ] **Fallback Values**: Appropriate fallback values using nullish coalescing (`??`)
+
+### ✅ Code Quality
+
+- [ ] **Explicit Types**: Function parameters and return types are explicitly typed
+- [ ] **Strict Configuration**: Code follows strict TypeScript configuration rules
+- [ ] **Consistent Patterns**: Similar operations use consistent safety patterns throughout
+
+### ✅ Best Practices
+
+- [ ] **Arrow Functions**: All functions use `const funcName = () => {}` pattern instead of `function funcName() {}`
+- [ ] **Object Parameters**: Methods use object parameters instead of multiple primitive parameters
+- [ ] **Context Separation**: Context parameters (like `ctx`) are separate from business logic parameters
+- [ ] **Options Pattern**: Methods follow the `(params, options?)` or `(params, ctx)` pattern for extensibility
+- [ ] **Union Types**: Complex types use union types instead of `any`
+- [ ] **Type Assertions**: Type assertions are avoided or used sparingly with proper validation
+- [ ] **Interface Design**: Interfaces are well-defined with optional properties marked correctly
+- [ ] **React Namespace**: All React hooks and components use `React.` namespace prefix
+
+### ✅ Logging
+
+- [ ] **Structured Logging**: Uses `logger` from `@company/common/logger` instead of `console.log`
+- [ ] **Appropriate Log Levels**: Uses correct log levels (info, warn, error, debug)
+- [ ] **Structured Data**: Log messages include structured data objects for better searchability
+
+### 🚫 Red Flags to Reject
+
+- **Function declarations** using `function name() {}` instead of `const name = () => {}`
+- **Multiple individual parameters** instead of object parameters (especially with context like `ctx`)
+- **Context mixed with business params** instead of separate parameters
+- Direct array access without bounds checking: `array[index]`
+- Property access without optional chaining: `user.profile.name`
+- Use of `any` type without justification
+- Missing null/undefined checks before value usage
+- Type assertions without runtime validation
+- Use of `console.log` instead of structured logger
+- Methods with multiple primitive parameters instead of object parameters
+- Missing `options` parameter for extensible methods
+- **Throwing errors in SDK code** instead of returning Result types
+- **Returning primitive values** instead of structured objects
+- **Using try/catch** instead of Result chains in SDK functions
+- **Unstructured error handling** without discriminated union error types
+
+## React Development Rules
+
+### 1. Always Use React Namespace
+
+Always import React as a namespace and use React.useState, React.useEffect, etc. instead of destructured imports:
+
+```typescript
+// ❌ Bad - Destructured imports
+import { useState, useEffect, useCallback } from 'react';
+
+const MyComponent = () => {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    // effect logic
+  }, []);
+
+  const handleClick = useCallback(() => {
+    setCount(c => c + 1);
+  }, []);
+
+  return <div onClick={handleClick}>{count}</div>;
+};
+
+// ✅ Good - React namespace
+import React from 'react';
+
+const MyComponent = () => {
+  const [count, setCount] = React.useState(0);
+
+  React.useEffect(() => {
+    // effect logic
+  }, []);
+
+  const handleClick = React.useCallback(() => {
+    setCount(c => c + 1);
+  }, []);
+
+  return <div onClick={handleClick}>{count}</div>;
+};
+```
+
+### 2. Consistent React Component Usage
+
+Apply the same pattern to all React APIs:
+
+```typescript
+// ✅ Good - All React APIs with namespace
+import React from 'react';
+
+const MyComponent = React.memo(() => {
+  const [state, setState] = React.useState(initialState);
+  const ref = React.useRef<HTMLDivElement>(null);
+  const context = React.useContext(MyContext);
+
+  React.useEffect(() => {
+    // effect logic
+  }, []);
+
+  const memoizedValue = React.useMemo(() => {
+    return computeExpensiveValue(state);
+  }, [state]);
+
+  return (
+    <div ref={ref}>
+      <React.Suspense fallback={<div>Loading...</div>}>
+        {/* content */}
+      </React.Suspense>
+    </div>
+  );
+});
+```

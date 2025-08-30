@@ -1,0 +1,250 @@
+# AI Prompting Rules
+
+## Core Principles
+
+### 1. Always Use Dedent
+
+- **MUST** use `dedent` for all multi-line prompts to ensure clean formatting
+- Import: `import dedent from 'dedent';`
+- Wrap all prompts in `dedent\`...\``
+
+```typescript
+// ✅ Correct
+const prompt = dedent`
+  Analyze the following data and provide insights.
+  
+  Data: ${data}
+  
+  Focus on trends and patterns.
+`;
+
+// ❌ Incorrect
+const prompt = `Analyze the following data and provide insights.
+
+Data: ${data}
+
+Focus on trends and patterns.`;
+```
+
+### 2. Structure Data with XML Tags
+
+- **MUST** use XML tags for structured data sections
+- Use semantic tag names that describe the content
+- Consistent formatting and indentation
+
+```typescript
+// ✅ Correct
+const prompt = dedent`
+  Analyze the following email for categorization.
+  
+  <email_details>
+    <from>${email.from}</from>
+    <subject>${email.subject}</subject>
+    <body>${email.body}</body>
+    <received_date>${email.receivedOn}</received_date>
+  </email_details>
+  
+  <categories>
+    <category key="urgent">Requires immediate attention</category>
+    <category key="business">Work-related communication</category>
+    <category key="personal">Personal communication</category>
+  </categories>
+  
+  Return the most appropriate category with confidence score.
+`;
+
+// ❌ Incorrect
+const prompt = dedent`
+  Analyze this email: From: ${email.from}, Subject: ${email.subject}, Body: ${email.body}
+  Categories: urgent, business, personal
+`;
+```
+
+### 3. Clear Task Definition
+
+- Start with a clear, single-sentence task description
+- Use imperative voice ("Analyze", "Generate", "Extract")
+- Be specific about expected output format
+
+```typescript
+// ✅ Correct
+const prompt = dedent`
+  Extract email writing patterns from the user's response history to create reusable templates.
+  
+  <user_responses>
+    ${responses
+      .map(
+        r => `
+      <response>
+        <to>${r.to}</to>
+        <subject>${r.subject}</subject>
+        <body>${r.body}</body>
+      </response>
+    `
+      )
+      .join('')}
+  </user_responses>
+  
+  Generate patterns for: subjects, greetings, closings, and tone.
+`;
+```
+
+## Prompt Structure Template
+
+### Standard Format
+
+```typescript
+const prompt = dedent`
+  [Single sentence task description]
+  
+  <context>
+    [Relevant background information]
+  </context>
+  
+  <input_data>
+    [Structured data using XML tags]
+  </input_data>
+  
+  <requirements>
+    <requirement>Specific requirement 1</requirement>
+    <requirement>Specific requirement 2</requirement>
+  </requirements>
+  
+  <output_format>
+    [Clear description of expected output structure]
+  </output_format>
+  
+  [Additional instructions or constraints]
+`;
+```
+
+### For `generateObject` Calls
+
+```typescript
+const result = await generateObject({
+  model: 'gemini-2.0-flash',
+  messages: [
+    {
+      role: 'user',
+      content: dedent`
+        Analyze the email content and extract key information.
+        
+        <email_content>
+          <subject>${email.subject}</subject>
+          <from>${email.from}</from>
+          <body>${email.body}</body>
+        </email_content>
+        
+        <analysis_requirements>
+          <requirement>Determine sentiment (positive/neutral/negative)</requirement>
+          <requirement>Identify main topic</requirement>
+          <requirement>Extract action items if any</requirement>
+        </analysis_requirements>
+        
+        Return structured data matching the provided schema.
+      `
+    }
+  ],
+  schema: analysisSchema
+});
+```
+
+### 5. Progressive Disclosure
+
+- Start with essential information
+- Add details in logical order
+- Use hierarchical XML structure
+
+```typescript
+const prompt = dedent`
+  Determine if this contact should be assigned a persona based on email history.
+  
+  <contact_info>
+    <email_address>${emailAddress}</email_address>
+    <email_count>${emails.length}</email_count>
+  </contact_info>
+  
+  <email_history>
+    ${emails
+      .map(
+        (email, index) => dedent`
+      <email index="${index + 1}">
+        <date>${email.receivedOn}</date>
+        <subject>${email.subject}</subject>
+        <preview>${email.body.substring(0, 200)}</preview>
+      </email>
+    `
+      )
+      .join('')}
+  </email_history>
+  
+  <decision_criteria>
+    <criterion>Professional vs personal communication</criterion>
+    <criterion>Communication frequency and patterns</criterion>
+    <criterion>Business domain or relationship type</criterion>
+  </decision_criteria>
+`;
+```
+
+## Anti-Patterns to Avoid
+
+### ❌ Don't Do This
+
+```typescript
+// No dedent
+const prompt = `Process this: ${data}`;
+
+// No structure
+const prompt = dedent`
+  Here's some data: ${email.from} ${email.subject} ${email.body}
+  Figure out what to do with it.
+`;
+
+// Unclear output expectations
+const prompt = dedent`
+  Analyze this email and tell me what you think.
+`;
+
+// No data organization
+const prompt = dedent`
+  Email from ${from} with subject ${subject} and body ${body} received on ${date} needs categorization using these categories: ${categories.join(', ')}
+`;
+```
+
+### ✅ Do This Instead
+
+```typescript
+const prompt = dedent`
+  Categorize the email based on content and sender information.
+  
+  <email_details>
+    <from>${from}</from>
+    <subject>${subject}</subject>
+    <body>${body}</body>
+    <received_date>${date}</received_date>
+  </email_details>
+  
+  <available_categories>
+    ${categories.map(cat => `<category key="${cat.key}">${cat.description}</category>`).join('')}
+  </available_categories>
+  
+  <output_requirements>
+    <requirement>Select the most appropriate category</requirement>
+    <requirement>Provide confidence score (0.0-1.0)</requirement>
+    <requirement>Include brief reasoning</requirement>
+  </output_requirements>
+`;
+```
+
+## Quick Checklist
+
+Before submitting any prompt:
+
+- [ ] Uses `dedent` for formatting
+- [ ] Data is structured with XML tags
+- [ ] Task is clearly defined in first sentence
+- [ ] Output format is explicitly specified
+- [ ] Context is appropriately limited
+- [ ] Edge cases are handled
+- [ ] Consistent XML tag naming
+- [ ] Logical information hierarchy
